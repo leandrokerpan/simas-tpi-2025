@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Juego Snake</title>
+    <style>
+        body {
+            background: #222;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
+        canvas {
+            background: #111;
+            display: block;
+            margin: 30px auto;
+            border: 2px solid #fff;
+        }
+        #puntaje {
+            font-size: 1.5em;
+            margin-top: 10px;
+        }
+        #reiniciar {
+            margin-top: 20px;
+            padding: 10px 25px;
+            font-size: 1em;
+            background: #0f0;
+            color: #111;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            display: none;
+        }
+        #reiniciar:hover {
+            background: #fff;
+            color: #0f0;
+        }
+    </style>
+</head>
+<body>
+    <h1>Juego Snake</h1>
+    <canvas id="juego" width="400" height="400"></canvas>
+    <div id="puntaje">Puntaje: 0</div>
+    <button id="reiniciar">Reiniciar juego</button>
+    <script>
+        const canvas = document.getElementById('juego');
+        const ctx = canvas.getContext('2d');
+        const tamaño = 20;
+        let snake, direccion, comida, puntaje, juegoTerminado, intervalo;
+        let obstaculos, cantidadObstaculos;
+
+        function inicializarJuego() {
+            snake = [
+                {x: 200, y: 200}
+            ];
+            direccion = {x: 0, y: 0};
+            comida = generarComida();
+            puntaje = 0;
+            juegoTerminado = false;
+            obstaculos = [];
+            cantidadObstaculos = 0;
+            document.getElementById('puntaje').innerText = 'Puntaje: 0';
+            document.getElementById('reiniciar').style.display = 'none';
+            if (intervalo) clearInterval(intervalo);
+            intervalo = setInterval(actualizar, 100);
+        }
+
+        function dibujarSnake() {
+            ctx.fillStyle = '#0f0';
+            snake.forEach(parte => {
+                ctx.fillRect(parte.x, parte.y, tamaño, tamaño);
+            });
+        }
+
+        function moverSnake() {
+            const cabeza = {x: snake[0].x + direccion.x, y: snake[0].y + direccion.y};
+            snake.unshift(cabeza);
+
+            // Comer comida
+            if (cabeza.x === comida.x && cabeza.y === comida.y) {
+                puntaje++;
+                document.getElementById('puntaje').innerText = 'Puntaje: ' + puntaje;
+                // Cada 10 puntos, agregar un obstáculo
+                if (puntaje % 10 === 0) {
+                    agregarObstaculo();
+                }
+                comida = generarComida();
+            } else {
+                snake.pop();
+            }
+        }
+
+        function dibujarComida() {
+            ctx.fillStyle = '#f00';
+            ctx.fillRect(comida.x, comida.y, tamaño, tamaño);
+        }
+
+        function dibujarObstaculos() {
+            ctx.fillStyle = '#ff0';
+            obstaculos.forEach(obs => {
+                ctx.fillRect(obs.x, obs.y, tamaño, tamaño);
+            });
+        }
+
+        function generarComida() {
+            let nuevaComida;
+            while (true) {
+                nuevaComida = {
+                    x: Math.floor(Math.random() * (canvas.width / tamaño)) * tamaño,
+                    y: Math.floor(Math.random() * (canvas.height / tamaño)) * tamaño
+                };
+                // Verifica que la comida no aparezca sobre la serpiente ni sobre un obstáculo
+                if (
+                    (!snake || !snake.some(parte => parte.x === nuevaComida.x && parte.y === nuevaComida.y)) &&
+                    (!obstaculos || !obstaculos.some(obs => obs.x === nuevaComida.x && obs.y === nuevaComida.y))
+                ) {
+                    return nuevaComida;
+                }
+            }
+        }
+
+        function agregarObstaculo() {
+            let nuevoObstaculo;
+            let intentos = 0;
+            while (intentos < 100) {
+                nuevoObstaculo = {
+                    x: Math.floor(Math.random() * (canvas.width / tamaño)) * tamaño,
+                    y: Math.floor(Math.random() * (canvas.height / tamaño)) * tamaño
+                };
+                // No debe estar sobre la serpiente, la comida ni otro obstáculo
+                if (
+                    !snake.some(parte => parte.x === nuevoObstaculo.x && parte.y === nuevoObstaculo.y) &&
+                    !(comida.x === nuevoObstaculo.x && comida.y === nuevoObstaculo.y) &&
+                    !obstaculos.some(obs => obs.x === nuevoObstaculo.x && obs.y === nuevoObstaculo.y)
+                ) {
+                    obstaculos.push(nuevoObstaculo);
+                    break;
+                }
+                intentos++;
+            }
+        }
+
+        function colision() {
+            const cabeza = snake[0];
+            // Colisión con paredes
+            if (
+                cabeza.x < 0 || cabeza.x >= canvas.width ||
+                cabeza.y < 0 || cabeza.y >= canvas.height
+            ) {
+                return true;
+            }
+            // Colisión con sí misma
+            for (let i = 1; i < snake.length; i++) {
+                if (cabeza.x === snake[i].x && cabeza.y === snake[i].y) {
+                    return true;
+                }
+            }
+            // Colisión con obstáculo
+            for (let obs of obstaculos) {
+                if (cabeza.x === obs.x && cabeza.y === obs.y) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function actualizar() {
+            if (juegoTerminado) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            moverSnake();
+            if (colision()) {
+                juegoTerminado = true;
+                document.getElementById('puntaje').innerText += ' - ¡Juego terminado!';
+                document.getElementById('reiniciar').style.display = 'inline-block';
+                clearInterval(intervalo);
+                return;
+            }
+            dibujarSnake();
+            dibujarComida();
+            dibujarObstaculos();
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (juegoTerminado) return;
+            switch (e.key) {
+                case 'ArrowUp':
+                    if (direccion.y === 0) direccion = {x: 0, y: -tamaño};
+                    break;
+                case 'ArrowDown':
+                    if (direccion.y === 0) direccion = {x: 0, y: tamaño};
+                    break;
+                case 'ArrowLeft':
+                    if (direccion.x === 0) direccion = {x: -tamaño, y: 0};
+                    break;
+                case 'ArrowRight':
+                    if (direccion.x === 0) direccion = {x: tamaño, y: 0};
+                    break;
+            }
+        });
+
+        document.getElementById('reiniciar').addEventListener('click', function() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            inicializarJuego();
+        });
+
+        // Permitir reiniciar con la barra espaciadora
+        document.addEventListener('keydown', function(e) {
+            if (juegoTerminado && (e.key === ' ' || e.key === 'Spacebar')) {
+                inicializarJuego();
+            }
+        });
+
+        // Iniciar el juego al cargar la página
+        inicializarJuego();
+    </script>
+</body>
+</html>
+
+
+
+
+
